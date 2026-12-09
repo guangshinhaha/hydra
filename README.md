@@ -3,7 +3,7 @@
 **A hybrid post-quantum key exchange and signature design, built only from vetted standards.**
 
 > ⚠️ **Research and teaching artifact. Not for production.**
-> Hydra has had two review passes and no formal proof. Its reference implementation (planned) is not side-channel safe. Do not use it to protect real data. Use [ML-KEM + X25519 hybrids](https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/), AES-GCM or ChaCha20-Poly1305 instead.
+> Hydra has had two review passes and no formal proof. Its Python reference implementation is not constant-time and not side-channel safe, and it has had no human cryptographer review. Do not use it to protect real data. Use [ML-KEM + X25519 hybrids](https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/), AES-GCM or ChaCha20-Poly1305 instead.
 
 ---
 
@@ -102,13 +102,30 @@ These reviews are model-assisted, not a substitute for a human cryptographer. **
 ## Status and roadmap
 
 - [x] Design and spec (`HYDRA-SPEC.md`)
-- [ ] Reference implementation in Python (liboqs + `cryptography`), with known-answer test vectors
-- [ ] Attack report: disable each layer in turn and show the key stays safe, plus tamper and timing tests
+- [x] Reference implementation in Python (`src/hydra/`, liboqs + `cryptography`): 151 tests pass
+- [x] Attack report ([`ATTACK-REPORT.md`](ATTACK-REPORT.md)): 66 of 66 tamper cases fail closed, 15 of 15 signature cases correct, no key recovery when any one or two KEMs are broken
+- [ ] Deterministic full-handshake vectors, upstream component known-answer tests, per-source rate limiting, key commitment (not done; see [`IMPLEMENTATION-NOTES.md`](IMPLEMENTATION-NOTES.md))
+- [ ] Hedged randomness: liboqs-python has no randomness hook, so the spec's optional hedging can't reach the library
 - [ ] Formal model of the handshake (Tamarin or ProVerif)
 - [ ] Security proof of the combiner
 - [ ] Human cryptographer review
 
 Open questions (liboqs API coverage, 256s vs 256f signing speed, McEliece keygen cost) are in section 14 of the spec.
+
+## Cost and denial of service
+
+Measured on one Apple-silicon laptop (single run of `tools/attack.py`, not a benchmark suite, and not a constant-time analysis):
+
+| Operation | Time |
+|---|---|
+| McEliece decapsulation | ~200 ms |
+| McEliece keygen | ~0.5 s to ~5 s (heavy tail) |
+| SLH-DSA-SHAKE-256s sign | ~2.1 s |
+| Composite sign | ~2.1 s |
+| Composite verify | ~3 ms |
+| Full handshake (both sides, in one process) | ~5.9 s |
+
+The responder spends McEliece decapsulation and a composite signature **before the initiator is authenticated**, so a flood of fake handshakes is cheap to send and expensive to absorb. Any real deployment would need per-source rate limiting and a cheap pre-authentication check. This is **not implemented** here and is listed in the spec's open questions.
 
 ## Sizes at a glance
 
@@ -142,4 +159,7 @@ Open questions (liboqs API coverage, 256s vs 256f signing speed, McEliece keygen
 
 ## License
 
-Not chosen yet. Until a license is added, all rights are reserved.
+- Code (`src/`, `tests/`, `tools/`): [MIT](LICENSE)
+- Specification and documentation: [CC BY 4.0](LICENSE-SPEC.md)
+
+Both come with no warranty. Do not use this to protect real data.
