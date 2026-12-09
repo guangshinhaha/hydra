@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hydra-ref"
+version = "0.1.0"
+description = "Hydra-v1 Python reference implementation (research and teaching only, NOT for production)"
+requires-python = ">=3.12"
+dependencies = ["cryptography", "liboqs-python==0.16.0.2", "pycryptodome"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
